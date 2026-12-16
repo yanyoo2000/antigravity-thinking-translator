@@ -6,6 +6,18 @@ import {
 
 const app = new App({ name: 'Thinking Translator', version: '0.1.0' }, {});
 
+const ICONS = {
+  refresh: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65"/><path d="M13.5 2.75v2.6h-2.6"/></svg>`,
+  orig: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h9.5"/></svg>`,
+  retranslate: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 0 1-8.7 3.35M3 8a5 5 0 0 1 8.7-3.35"/><path d="M11.7 2.4v2.3H9.4M4.3 13.6v-2.3h2.3"/></svg>`,
+  copy: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 5.5V3.9A1.4 1.4 0 0 0 9.1 2.5H3.9A1.4 1.4 0 0 0 2.5 3.9v5.2a1.4 1.4 0 0 0 1.4 1.4h1.6"/></svg>`,
+  check: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>`,
+  sort: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v10M2.8 10.8L5 13l2.2-2.2M11 13V3M8.8 5.2L11 3l2.2 2.2"/></svg>`,
+  settings: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 2.2v1.4M8 12.4v1.4M3.9 3.9l1 1M11.1 11.1l1 1M2.2 8h1.4M12.4 8h1.4M3.9 12.1l1-1M11.1 4.9l1-1"/></svg>`,
+  spark: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2l1.35 3.45L12.8 7l-3.45 1.35L8 11.8l-1.35-3.45L3.2 7l3.45-1.35L8 2.2z"/></svg>`,
+  close: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
+};
+
 const state = {
   conversations: [],
   selectedConversationId: '__latest__',
@@ -21,6 +33,8 @@ const state = {
   pollTimer: null,
   statusText: '正在连接…',
   testMessage: '',
+  testTone: '',
+  isRefreshing: false,
 };
 
 function applyHostContext(ctx) {
@@ -177,18 +191,27 @@ function applyServerState(data, { fromPoll = false } = {}) {
 }
 
 async function refreshState({ fromPoll = false } = {}) {
+  if (!fromPoll) {
+    state.isRefreshing = true;
+    document.getElementById('btn-refresh')?.classList.add('spinning');
+  }
   try {
     const cid =
       state.selectedConversationId === '__latest__' ? '' : state.selectedConversationId;
     const data = await callTool('get_state', cid ? { conversationId: cid } : {});
     state.statusText = state.activeConversationId
-      ? `共 ${state.thoughts.length} 条思考`
+      ? `${state.thoughts.length} 条思考`
       : '等待会话记录';
     applyServerState(data, { fromPoll });
     updateStatusBadge();
   } catch (err) {
     state.statusText = `刷新失败: ${err.message}`;
     updateStatusBadge();
+  } finally {
+    if (!fromPoll) {
+      state.isRefreshing = false;
+      document.getElementById('btn-refresh')?.classList.remove('spinning');
+    }
   }
 }
 
@@ -249,6 +272,7 @@ async function updateConfig(partial) {
       }
     }
   } catch (err) {
+    state.testTone = 'err';
     state.testMessage = `保存失败: ${err.message}`;
     renderSettingsFeedback();
   }
@@ -256,18 +280,29 @@ async function updateConfig(partial) {
 
 function updateStatusBadge() {
   const el = document.getElementById('status-text');
+  const dot = document.getElementById('status-dot');
   if (!el) return;
   const activeCount = state.translatingHashes.size;
-  el.textContent = activeCount > 0 ? `正在翻译 ${activeCount} 条…` : state.statusText;
+  if (activeCount > 0) {
+    el.textContent = `正在翻译 ${activeCount} 条…`;
+    dot?.setAttribute('data-state', 'busy');
+  } else {
+    el.textContent = state.statusText;
+    dot?.setAttribute('data-state', state.thoughts.length ? 'ready' : 'idle');
+  }
 }
 
 function renderHeaderControls() {
   const select = document.getElementById('conv-select');
   if (select) {
+    const activeMeta = state.conversations.find((c) => c.id === state.activeConversationId);
+    const followLabel = activeMeta
+      ? `自动跟随 · ${activeMeta.title}`
+      : '自动跟随最新活跃会话';
     const options = [
-      `<option value="__latest__">自动跟随最新活跃会话</option>`,
+      `<option value="__latest__">${escapeHtml(followLabel)}</option>`,
       ...state.conversations.map((c) => {
-        const label = `${c.title} (${c.thoughtCount}条)`;
+        const label = `${c.title} (${c.thoughtCount})`;
         return `<option value="${escapeHtml(c.id)}">${escapeHtml(label)}</option>`;
       }),
     ];
@@ -285,12 +320,11 @@ function renderHeaderControls() {
   setToggle('btn-auto-translate', state.config?.autoTranslate);
   setToggle('btn-inline-hook', state.config?.inlineEnabled);
   setToggle('btn-show-original', state.config?.showOriginal);
-  setToggle('btn-order', state.reverseOrder);
   setToggle('btn-settings', state.settingsOpen);
 
-  const orderBtn = document.getElementById('btn-order');
-  if (orderBtn) {
-    orderBtn.textContent = state.reverseOrder ? '最新优先' : '时间正序';
+  const orderLabel = document.getElementById('order-label');
+  if (orderLabel) {
+    orderLabel.textContent = state.reverseOrder ? '最新' : '正序';
   }
 
   const drawer = document.getElementById('settings-drawer');
@@ -317,7 +351,22 @@ function syncSettingsInputs() {
 
 function renderSettingsFeedback() {
   const el = document.getElementById('settings-feedback');
-  if (el) el.textContent = state.testMessage;
+  if (!el) return;
+  el.textContent = state.testMessage;
+  el.dataset.tone = state.testTone || '';
+}
+
+function renderToolsPills(toolCalls) {
+  if (!Array.isArray(toolCalls) || !toolCalls.length) return '';
+  const unique = [...new Set(toolCalls)];
+  const shown = unique.slice(0, 2);
+  const more = unique.length - shown.length;
+  const title = unique.join(', ');
+  const pills = shown
+    .map((name) => `<span class="tool-pill">${escapeHtml(name)}</span>`)
+    .join('');
+  const extra = more > 0 ? `<span class="tool-pill tool-more">+${more}</span>` : '';
+  return `<span class="tools-wrap" title="${escapeHtml(title)}">${pills}${extra}</span>`;
 }
 
 function renderThoughts() {
@@ -327,8 +376,9 @@ function renderThoughts() {
   if (!state.thoughts.length) {
     container.innerHTML = `
       <div class="empty-state">
-        <div class="empty-title">暂无思考记录</div>
-        <div class="empty-desc">在对话中触发模型思考后，这里会自动捕获并翻译为中文。</div>
+        <div class="empty-icon">${ICONS.spark}</div>
+        <div class="empty-title">等待模型思考记录</div>
+        <div class="empty-desc">在对话中触发思考后，这里会自动捕获并实时展示中文译文</div>
       </div>
     `;
     updateStatusBadge();
@@ -342,53 +392,62 @@ function renderThoughts() {
       const isTranslating = state.translatingHashes.has(item.hash);
       const errMsg = state.failedHashes.get(item.hash);
       const showOrig = Boolean(state.config?.showOriginal) || state.expandedOriginals.has(item.hash);
-      const toolsText = item.toolCalls?.length ? item.toolCalls.join(', ') : '';
 
+      let statusDot = '';
       let bodyHtml = '';
-      let badgeHtml = '';
 
       if (!item.needsTranslation) {
-        badgeHtml = `<span class="badge badge-zh">原为中文</span>`;
+        statusDot = `<span class="dot-pill dot-zh">中文</span>`;
         bodyHtml = `<div class="thought-body md">${renderMarkdown(item.thinking)}</div>`;
       } else if (item.translation) {
-        badgeHtml = `<span class="badge badge-done">已译</span>`;
+        statusDot = `<span class="dot-pill dot-done" title="已翻译"></span>`;
         bodyHtml = `<div class="thought-body md">${renderMarkdown(item.translation)}</div>`;
       } else if (isTranslating) {
-        badgeHtml = `<span class="badge badge-loading">翻译中…</span>`;
-        bodyHtml = `<div class="thought-body muted">正在调用 ${escapeHtml(state.config?.model || '翻译模型')} 翻译这段思考…</div>`;
+        statusDot = `<span class="dot-pill dot-loading">翻译中</span>`;
+        bodyHtml = `
+          <div class="skeleton">
+            <div class="sk-line w90"></div>
+            <div class="sk-line w72"></div>
+          </div>
+        `;
       } else if (errMsg) {
-        badgeHtml = `<span class="badge badge-err">翻译失败</span>`;
+        statusDot = `<span class="dot-pill dot-err">失败</span>`;
         bodyHtml = `<div class="thought-body err">${escapeHtml(errMsg)}</div>`;
       } else {
-        badgeHtml = `<span class="badge badge-pending">待翻译</span>`;
-        bodyHtml = `<div class="thought-body muted">点击「翻译」或开启「自动翻译」查看中文译文。</div>`;
+        statusDot = `<span class="dot-pill dot-pending">待译</span>`;
+        bodyHtml = `<div class="thought-body muted">点击右上角重译图标，或开启「自动翻译」生成中文译文</div>`;
       }
 
       const originalSection =
         item.needsTranslation && showOrig
-          ? `<div class="original-box"><div class="original-label">英文原文</div><div class="original-text">${escapeHtml(item.thinking)}</div></div>`
+          ? `
+            <div class="original-quote">
+              <div class="original-label">Original</div>
+              <div class="original-text">${escapeHtml(item.thinking)}</div>
+            </div>
+          `
           : '';
 
       const actionButtons = item.needsTranslation
         ? `
-          <button class="mini-btn" data-action="toggle-orig" data-hash="${escapeHtml(item.hash)}">
-            ${showOrig ? '隐藏原文' : '原文'}
+          <button class="icon-action ${showOrig ? 'is-on' : ''}" data-action="toggle-orig" data-hash="${escapeHtml(item.hash)}" title="${showOrig ? '隐藏英文原文' : '展开英文原文'}">
+            ${ICONS.orig}<span>${showOrig ? '收起' : '原文'}</span>
           </button>
-          <button class="mini-btn" data-action="translate" data-hash="${escapeHtml(item.hash)}" ${isTranslating ? 'disabled' : ''}>
-            ${item.translation ? '重译' : '翻译'}
+          <button class="icon-action" data-action="translate" data-hash="${escapeHtml(item.hash)}" title="${item.translation ? '重新翻译' : '立即翻译'}" ${isTranslating ? 'disabled' : ''}>
+            ${ICONS.retranslate}<span>${item.translation ? '重译' : '翻译'}</span>
           </button>
-          ${item.translation ? `<button class="mini-btn" data-action="copy" data-hash="${escapeHtml(item.hash)}">复制</button>` : ''}
+          ${item.translation ? `<button class="icon-action" data-action="copy" data-hash="${escapeHtml(item.hash)}" title="复制译文">${ICONS.copy}<span>复制</span></button>` : ''}
         `
-        : `<button class="mini-btn" data-action="copy" data-hash="${escapeHtml(item.hash)}">复制</button>`;
+        : `<button class="icon-action" data-action="copy" data-hash="${escapeHtml(item.hash)}" title="复制内容">${ICONS.copy}<span>复制</span></button>`;
 
       return `
-        <article class="card">
+        <article class="card ${isTranslating ? 'is-loading' : ''}">
           <div class="card-head">
             <div class="card-meta">
+              ${statusDot}
               <span class="step-tag">Step ${item.stepIndex}</span>
-              ${badgeHtml}
               ${item.createdAt ? `<span class="time-tag">${escapeHtml(formatTime(item.createdAt))}</span>` : ''}
-              ${toolsText ? `<span class="tool-tag" title="${escapeHtml(toolsText)}">${escapeHtml(toolsText)}</span>` : ''}
+              ${renderToolsPills(item.toolCalls)}
             </div>
             <div class="card-actions">${actionButtons}</div>
           </div>
@@ -400,6 +459,17 @@ function renderThoughts() {
     .join('');
 
   updateStatusBadge();
+}
+
+function hydrateStaticIcons() {
+  const inject = (id, svg) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = svg;
+  };
+  inject('icon-refresh', ICONS.refresh);
+  inject('icon-sort', ICONS.sort);
+  inject('icon-settings', ICONS.settings);
+  inject('icon-close-settings', ICONS.close);
 }
 
 function bindEvents() {
@@ -440,6 +510,11 @@ function bindEvents() {
     renderHeaderControls();
   });
 
+  document.getElementById('btn-close-settings')?.addEventListener('click', () => {
+    state.settingsOpen = false;
+    renderHeaderControls();
+  });
+
   document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
     const protocol = document.getElementById('cfg-protocol')?.value || 'responses';
     const reasoningEffort = document.getElementById('cfg-effort')?.value || 'low';
@@ -447,10 +522,12 @@ function bindEvents() {
     const apiKey = document.getElementById('cfg-api-key')?.value || '';
     const model = document.getElementById('cfg-model')?.value || '';
     const systemPrompt = document.getElementById('cfg-prompt')?.value || '';
+    state.testTone = '';
     state.testMessage = '正在保存…';
     renderSettingsFeedback();
     await updateConfig({ protocol, reasoningEffort, baseUrl, apiKey, model, systemPrompt });
-    state.testMessage = '已保存（AB 方案即时生效）';
+    state.testTone = 'ok';
+    state.testMessage = '已保存，AB 方案即时生效';
     renderSettingsFeedback();
   });
 
@@ -460,7 +537,8 @@ function bindEvents() {
     const baseUrl = document.getElementById('cfg-base-url')?.value || '';
     const apiKey = document.getElementById('cfg-api-key')?.value || '';
     const model = document.getElementById('cfg-model')?.value || '';
-    state.testMessage = '正在测试翻译接口…';
+    state.testTone = '';
+    state.testMessage = '正在测试连接…';
     renderSettingsFeedback();
     try {
       const res = await callTool('test_conn', {
@@ -470,8 +548,10 @@ function bindEvents() {
         apiKey,
         model,
       });
-      state.testMessage = `连接成功 [${res.protocol || protocol}] (${res.durationMs}ms)：${res.sample}`;
+      state.testTone = 'ok';
+      state.testMessage = `连接成功 [${res.protocol || protocol}] ${res.durationMs}ms · ${res.sample}`;
     } catch (err) {
+      state.testTone = 'err';
       state.testMessage = `连接失败：${err.message}`;
     }
     renderSettingsFeedback();
@@ -498,12 +578,15 @@ function bindEvents() {
       const text = item.translation || item.thinking;
       try {
         await navigator.clipboard.writeText(text);
-        btn.textContent = '已复制';
+        btn.innerHTML = `${ICONS.check}<span>已复制</span>`;
+        btn.classList.add('is-copied');
         setTimeout(() => {
-          btn.textContent = '复制';
+          btn.innerHTML = `${ICONS.copy}<span>复制</span>`;
+          btn.classList.remove('is-copied');
         }, 1200);
       } catch {
-        btn.textContent = '复制受限';
+        const label = btn.querySelector('span');
+        if (label) label.textContent = '受限';
       }
     }
   });
@@ -519,7 +602,7 @@ app.ontoolresult = (result) => {
   const data = parseToolResult(result);
   if (data) {
     applyServerState(data);
-    state.statusText = `共 ${state.thoughts.length} 条思考`;
+    state.statusText = `${state.thoughts.length} 条思考`;
     updateStatusBadge();
   }
 };
@@ -529,6 +612,7 @@ app.onhostcontextchanged = (ctx) => {
 };
 
 async function boot() {
+  hydrateStaticIcons();
   bindEvents();
   await app.connect();
   applyHostContext(app.getHostContext());
