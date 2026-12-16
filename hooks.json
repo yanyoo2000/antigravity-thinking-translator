@@ -1,0 +1,11 @@
+{
+  "thinking-translator-inline": {
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "node ./scripts/hook-post-invocation.mjs",
+        "timeout": 25
+      }
+    ]
+  }
+}
