@@ -21,7 +21,7 @@
 ### 方式一：通过 Antigravity CLI 一键安装（推荐）
 
 ```bash
-agy plugin install https://github.com/yanyoo2000/thinking-translator
+agy plugin install https://github.com/yanyoo2000/antigravity-thinking-translator
 ```
 
 安装完成后重启或刷新 Antigravity Desktop，即可在左侧栏和右侧 `+ -> Plugins` 中看到 **思考译文**。
@@ -30,10 +30,10 @@ agy plugin install https://github.com/yanyoo2000/thinking-translator
 
 ```bash
 # macOS / Linux
-git clone https://github.com/yanyoo2000/thinking-translator.git ~/.gemini/config/plugins/thinking-translator
+git clone https://github.com/yanyoo2000/antigravity-thinking-translator.git ~/.gemini/config/plugins/thinking-translator
 
 # Windows (PowerShell)
-git clone https://github.com/yanyoo2000/thinking-translator.git "$env:USERPROFILE\.gemini\config\plugins\thinking-translator"
+git clone https://github.com/yanyoo2000/antigravity-thinking-translator.git "$env:USERPROFILE\.gemini\config\plugins\thinking-translator"
 ```
 
 ## 翻译接口配置
