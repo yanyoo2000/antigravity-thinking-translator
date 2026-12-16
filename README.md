@@ -1,8 +1,8 @@
 # Thinking Translator（思考译文）
 
-> A Google Antigravity plugin that automatically translates Gemini's English reasoning (`Thought`) into Chinese — rendered both inline in the chat stream (zero context token overhead) and in a live side-pane MCP App.
+> A Google Antigravity Desktop plugin that automatically translates Gemini's English reasoning (`Thought`) into Chinese — rendered both inline in the chat stream (zero context token overhead) and in a live side-pane MCP App.
 
-专为 **Google Antigravity Desktop / CLI** 打造的思考过程实时翻译插件。
+专为 **Google Antigravity Desktop** 打造的思考过程实时翻译插件。
 
 在 Antigravity 中使用 Gemini 思考模型时，即使在规则中要求使用中文，模型的思考块（`Thought for Xs`）仍经常以英文输出。**Thinking Translator** 通过读取本地会话日志并调用你自定义的大模型接口，将英文思考过程自动翻译为中文展示，让你在不打断主对话、不浪费上下文 Token 的前提下顺畅跟进模型思路。
 
@@ -28,7 +28,7 @@
 ## 快速安装
 
 ### 环境要求
-- [Google Antigravity](https://antigravity.google)（Desktop App 或 CLI）
+- [Google Antigravity Desktop](https://antigravity.google)（仅针对桌面端，不兼容纯终端 CLI）
 - Node.js `>= 20`（确保 `node` 在系统 `PATH` 中）
 
 ### 方式一：通过 `agy` CLI 一键安装（推荐）
