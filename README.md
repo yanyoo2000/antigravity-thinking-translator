@@ -1,4 +1,4 @@
-# Thinking Translator（思考译文）
+# Antigravity Thinking Translator（思考译文）
 
 > A Google Antigravity Desktop plugin that automatically translates Gemini's English reasoning (`Thought`) into Chinese — rendered both inline in the chat stream (zero context token overhead) and in a live side-pane MCP App.
 
