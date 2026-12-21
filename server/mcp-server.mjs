@@ -34,6 +34,19 @@ const server = new McpServer({
   version: '0.1.0',
 });
 
+let cachedHtml = null;
+let cachedHtmlMtimeMs = -1;
+
+function loadPanelHtml() {
+  const stat = fs.statSync(PANEL_HTML_PATH);
+  if (cachedHtml !== null && cachedHtmlMtimeMs === stat.mtimeMs) {
+    return cachedHtml;
+  }
+  cachedHtml = fs.readFileSync(PANEL_HTML_PATH, 'utf8');
+  cachedHtmlMtimeMs = stat.mtimeMs;
+  return cachedHtml;
+}
+
 function buildStatePayload(conversationId = '') {
   const conversations = listConversations(30);
   const config = loadConfig();
@@ -50,6 +63,9 @@ function buildStatePayload(conversationId = '') {
     ? activeConv.transcriptPath
     : findTranscriptPath(conversationId);
   const thoughts = transcriptPath ? readThoughts(transcriptPath) : [];
+  if (activeConv) {
+    activeConv.thoughtCount = thoughts.length;
+  }
 
   return {
     conversations: conversations.map(({ transcriptPath: _tp, ...rest }) => rest),
@@ -73,7 +89,7 @@ registerAppResource(
     },
   },
   async () => {
-    const html = fs.readFileSync(PANEL_HTML_PATH, 'utf8');
+    const html = loadPanelHtml();
     return {
       contents: [
         {

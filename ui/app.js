@@ -198,7 +198,7 @@ function applyServerState(data, { fromPoll = false } = {}) {
 
   const sig = JSON.stringify({
     cid: state.activeConversationId,
-    convs: state.conversations.map((c) => `${c.id}:${c.thoughtCount}`),
+    convs: state.conversations.map((c) => `${c.id}:${c.thoughtCount ?? ''}`),
     thoughts: state.thoughts.map(
       (t) => `${t.stepIndex}:${t.hash}:${Boolean(t.translation)}:${t.durationMs ?? ''}`,
     ),
@@ -337,7 +337,8 @@ function renderHeaderControls() {
     const options = [
       `<option value="__latest__">${escapeHtml(followLabel)}</option>`,
       ...state.conversations.map((c) => {
-        const label = `${c.title} (${c.thoughtCount})`;
+        const label =
+          typeof c.thoughtCount === 'number' ? `${c.title} (${c.thoughtCount})` : c.title;
         return `<option value="${escapeHtml(c.id)}">${escapeHtml(label)}</option>`;
       }),
     ];
@@ -645,9 +646,12 @@ app.ontoolinput = () => {
   updateStatusBadge();
 };
 
+let receivedInitialResult = false;
+
 app.ontoolresult = (result) => {
   const data = parseToolResult(result);
   if (data) {
+    receivedInitialResult = true;
     applyServerState(data);
     state.statusText = `${state.thoughts.length} 条思考`;
     updateStatusBadge();
@@ -663,7 +667,12 @@ async function boot() {
   bindEvents();
   await app.connect();
   applyHostContext(app.getHostContext());
-  await refreshState();
+  // 优先复用宿主 open_panel 已返回的首屏数据，120ms 内未收到再主动拉取兜底
+  setTimeout(() => {
+    if (!receivedInitialResult) {
+      void refreshState();
+    }
+  }, 120);
   state.pollTimer = setInterval(() => {
     void refreshState({ fromPoll: true });
   }, 2500);
