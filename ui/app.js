@@ -25,12 +25,14 @@ const state = {
   thoughts: [],
   config: null,
   translatingHashes: new Set(),
+  translatingStartedAt: new Map(),
   failedHashes: new Map(),
   expandedOriginals: new Set(),
   reverseOrder: true,
   settingsOpen: false,
   lastSignature: '',
   pollTimer: null,
+  elapsedTimer: null,
   statusText: '正在连接…',
   testMessage: '',
   testTone: '',
@@ -124,6 +126,30 @@ function formatTime(iso) {
   return d.toLocaleTimeString('zh-CN', { hour12: false });
 }
 
+function formatDuration(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms < 0) return '';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+function syncElapsedTimer() {
+  if (state.translatingStartedAt.size > 0) {
+    if (state.elapsedTimer) return;
+    state.elapsedTimer = setInterval(() => {
+      const now = Date.now();
+      for (const el of document.querySelectorAll('[data-elapsed-hash]')) {
+        const started = state.translatingStartedAt.get(el.dataset.elapsedHash);
+        if (typeof started === 'number') {
+          el.textContent = `翻译中 ${formatDuration(now - started)}`;
+        }
+      }
+    }, 100);
+  } else if (state.elapsedTimer) {
+    clearInterval(state.elapsedTimer);
+    state.elapsedTimer = null;
+  }
+}
+
 function parseToolResult(res) {
   if (!res) return null;
   if (res.structuredContent && typeof res.structuredContent === 'object') {
@@ -173,7 +199,9 @@ function applyServerState(data, { fromPoll = false } = {}) {
   const sig = JSON.stringify({
     cid: state.activeConversationId,
     convs: state.conversations.map((c) => `${c.id}:${c.thoughtCount}`),
-    thoughts: state.thoughts.map((t) => `${t.stepIndex}:${t.hash}:${Boolean(t.translation)}`),
+    thoughts: state.thoughts.map(
+      (t) => `${t.stepIndex}:${t.hash}:${Boolean(t.translation)}:${t.durationMs ?? ''}`,
+    ),
     inline: state.config?.inlineEnabled,
     auto: state.config?.autoTranslate,
     showOrig: state.config?.showOriginal,
@@ -217,8 +245,11 @@ async function refreshState({ fromPoll = false } = {}) {
 
 async function translateThought(thought, { force = false } = {}) {
   if (!thought?.thinking || state.translatingHashes.has(thought.hash)) return;
+  const startedAt = Date.now();
   state.translatingHashes.add(thought.hash);
+  state.translatingStartedAt.set(thought.hash, startedAt);
   state.failedHashes.delete(thought.hash);
+  syncElapsedTimer();
   renderThoughts();
 
   try {
@@ -228,12 +259,16 @@ async function translateThought(thought, { force = false } = {}) {
     });
     if (res?.translation) {
       thought.translation = res.translation;
+      thought.durationMs =
+        typeof res.durationMs === 'number' ? res.durationMs : Date.now() - startedAt;
       state.lastSignature = '';
     }
   } catch (err) {
     state.failedHashes.set(thought.hash, err.message || '翻译失败');
   } finally {
     state.translatingHashes.delete(thought.hash);
+    state.translatingStartedAt.delete(thought.hash);
+    syncElapsedTimer();
     renderThoughts();
     if (state.config?.autoTranslate) {
       schedulePendingTranslations();
@@ -403,7 +438,10 @@ function renderThoughts() {
         statusDot = `<span class="dot-pill dot-done" title="已翻译"></span>`;
         bodyHtml = `<div class="thought-body md">${renderMarkdown(item.translation)}</div>`;
       } else if (isTranslating) {
-        statusDot = `<span class="dot-pill dot-loading">翻译中</span>`;
+        const startedAt = state.translatingStartedAt.get(item.hash);
+        const elapsedText =
+          typeof startedAt === 'number' ? ` ${formatDuration(Date.now() - startedAt)}` : '';
+        statusDot = `<span class="dot-pill dot-loading" data-elapsed-hash="${escapeHtml(item.hash)}">翻译中${elapsedText}</span>`;
         bodyHtml = `
           <div class="skeleton">
             <div class="sk-line w90"></div>
@@ -440,6 +478,14 @@ function renderThoughts() {
         `
         : `<button class="icon-action" data-action="copy" data-hash="${escapeHtml(item.hash)}" title="复制内容">${ICONS.copy}<span>复制</span></button>`;
 
+      const durationBadge =
+        !isTranslating &&
+        item.needsTranslation &&
+        item.translation &&
+        typeof item.durationMs === 'number'
+          ? `<span class="duration-tag" title="翻译耗时 ${Math.round(item.durationMs)}ms">耗时 ${escapeHtml(formatDuration(item.durationMs))}</span>`
+          : '';
+
       return `
         <article class="card ${isTranslating ? 'is-loading' : ''}">
           <div class="card-head">
@@ -447,6 +493,7 @@ function renderThoughts() {
               ${statusDot}
               <span class="step-tag">Step ${item.stepIndex}</span>
               ${item.createdAt ? `<span class="time-tag">${escapeHtml(formatTime(item.createdAt))}</span>` : ''}
+              ${durationBadge}
               ${renderToolsPills(item.toolCalls)}
             </div>
             <div class="card-actions">${actionButtons}</div>

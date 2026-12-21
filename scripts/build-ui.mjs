@@ -458,6 +458,16 @@ async function build() {
       font-variant-numeric: tabular-nums;
     }
 
+    .duration-tag {
+      font-size: 11px;
+      color: var(--fg-2);
+      background: color-mix(in srgb, var(--bg-3) 65%, transparent);
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
     /* 克制的状态指示 */
     .dot-pill {
       display: inline-flex;

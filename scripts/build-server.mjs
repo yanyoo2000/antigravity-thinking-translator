@@ -14,6 +14,7 @@ async function build() {
     bundle: true,
     platform: 'node',
     format: 'esm',
+    charset: 'utf8',
     target: ['node20'],
     minify: true,
     banner: {
