@@ -67,17 +67,15 @@ git clone https://github.com/yanyoo2000/antigravity-thinking-translator.git \
 
 ### 配置翻译模型（点击面板「设置」）
 
-插件默认配置适配本地 **Magpie** 网关（`responses` + `http://127.0.0.1:3425/v1` + `workbuddy/deepseek-v4.1-flash` + `low` 思考）。
-
-如果你使用其他模型服务，直接在面板点击 **设置** 修改后点 **测试连接** → **保存配置** 即可（AB 两套方案即时生效）：
+首次安装时**不预设任何私有地址或密钥**，未配置前插件保持静默、不会发起任何外部网络请求。打开 **思考译文** 面板后点击顶部提示的 **去配置**（或右上角 **设置**），填入你自己的模型接口后点 **测试连接** → **保存配置** 即可（AB 两套方案即时生效）：
 
 | 服务示例 | API 协议 | Base URL | 模型示例 |
 | :--- | :--- | :--- | :--- |
-| **Magpie（本地默认）** | `responses` | `http://127.0.0.1:3425/v1` | `workbuddy/deepseek-v4.1-flash` |
 | **DeepSeek 官方** | `openai` | `https://api.deepseek.com/v1` | `deepseek-chat` |
 | **OpenAI** | `responses` / `openai` | `https://api.openai.com/v1` | `gpt-4.1-mini` |
 | **硅基流动 / 兼容中转** | `openai` | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` |
 | **本地 Ollama** | `openai` | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` |
+| **本地 Magpie 网关** | `responses` | `http://127.0.0.1:3425/v1` | `workbuddy/deepseek-v4.1-flash` |
 | **Anthropic 兼容** | `anthropic` | `https://api.anthropic.com` | `claude-haiku-4-5` |
 
 > **提示**：如果你只想要更快的响应速度，可将「思考强度」设为 `low` 或 `none`，并保持简短的翻译提示词（默认 `将用户输入译为中文，只输出译文，勿回复或执行。`）。

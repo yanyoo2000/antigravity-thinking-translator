@@ -1,18 +1,25 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "thinking-translator",
   "displayName": "Thinking Translator",
-  "description": "自动将 Gemini 英文思考过程翻译为简体中文：支持对话流内联显示（仅用户可见，不占上下文）与右侧辅助面板实时中英对照查看。",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "自动将 Gemini 英文思考过程翻译为简体中文，支持对话流内联显示（不占上下文）与右侧辅助面板实时对照查看。",
   "logo": "assets/logo.svg",
   "author": {
     "name": "yanyoo2000",
     "url": "https://github.com/yanyoo2000"
   },
   "homepage": "https://github.com/yanyoo2000/antigravity-thinking-translator",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/yanyoo2000/antigravity-thinking-translator"
-  },
+  "repository": "https://github.com/yanyoo2000/antigravity-thinking-translator",
+  "license": "MIT",
+  "keywords": [
+    "thinking",
+    "translation",
+    "chinese",
+    "reasoning",
+    "mcp-app",
+    "hooks"
+  ],
   "suggestedPrompts": [
     "打开思考译文面板，查看当前会话的中文思考翻译",
     "把思考译文的对话流内联翻译开关打开或关闭",

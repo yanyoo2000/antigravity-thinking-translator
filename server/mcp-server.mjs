@@ -31,7 +31,7 @@ const PANEL_HTML_PATH =
 
 const server = new McpServer({
   name: 'thinking-translator',
-  version: '0.1.0',
+  version: '0.2.0',
 });
 
 let cachedHtml = null;

@@ -270,6 +270,7 @@ async function build() {
       background: var(--fg-3);
     }
     .status-dot[data-state="ready"] { background: var(--ok); }
+    .status-dot[data-state="warn"] { background: var(--warn); }
     .status-dot[data-state="busy"] {
       background: var(--accent);
       animation: pulse 1.2s ease-in-out infinite;
@@ -292,6 +293,34 @@ async function build() {
       display: flex;
       flex-direction: column;
       gap: 14px;
+    }
+
+    /* 未配置首次引导横幅 */
+    .setup-banner {
+      background: var(--bg-2);
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--bd-1));
+      border-radius: 12px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .setup-banner[hidden] { display: none; }
+    .setup-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .setup-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fg-1);
+    }
+    .setup-desc {
+      font-size: 12px;
+      color: var(--fg-2);
     }
 
     /* 独立居中设置卡片 */
@@ -757,6 +786,14 @@ async function build() {
 
     <div class="scroll-area">
       <div class="container">
+        <section id="setup-banner" class="setup-banner" hidden>
+          <div class="setup-text">
+            <div class="setup-title">首次使用：请配置翻译接口</div>
+            <div class="setup-desc">支持 OpenAI、DeepSeek、Responses、Anthropic、Gemini 或本地 Ollama / Magpie，未配置前不会发送任何请求。</div>
+          </div>
+          <button id="btn-open-setup" class="btn btn-primary">去配置</button>
+        </section>
+
         <section id="settings-drawer" class="settings-card" hidden>
           <div class="settings-head">
             <div>
@@ -791,17 +828,17 @@ async function build() {
 
           <div class="field">
             <label for="cfg-base-url">Base URL</label>
-            <input id="cfg-base-url" type="text" placeholder="http://127.0.0.1:3425/v1" />
+            <input id="cfg-base-url" type="text" placeholder="例如 https://api.openai.com/v1 或 http://127.0.0.1:11434/v1" />
           </div>
 
           <div class="settings-grid">
             <div class="field">
               <label for="cfg-model">模型 ID</label>
-              <input id="cfg-model" type="text" placeholder="workbuddy/deepseek-v4.1-flash" />
+              <input id="cfg-model" type="text" placeholder="例如 gpt-4.1-mini / deepseek-chat" />
             </div>
             <div class="field">
               <label for="cfg-api-key">API Key</label>
-              <input id="cfg-api-key" type="password" placeholder="magpie" />
+              <input id="cfg-api-key" type="password" placeholder="sk-...（本地免鉴权服务可留空）" />
             </div>
           </div>
 

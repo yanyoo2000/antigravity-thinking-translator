@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   findTranscriptPath,
   getDataDir,
+  isTranslationConfigured,
   loadConfig,
   readThoughts,
   translateText,
@@ -78,7 +79,7 @@ async function main() {
   }
 
   const config = loadConfig();
-  if (!config.inlineEnabled) {
+  if (!config.inlineEnabled || !isTranslationConfigured(config)) {
     process.stdout.write('{}');
     return;
   }

@@ -4,7 +4,7 @@ import {
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
 
-const app = new App({ name: 'Thinking Translator', version: '0.1.0' }, {});
+const app = new App({ name: 'Thinking Translator', version: '0.2.0' }, {});
 
 const ICONS = {
   refresh: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65"/><path d="M13.5 2.75v2.6h-2.6"/></svg>`,
@@ -276,7 +276,12 @@ async function translateThought(thought, { force = false } = {}) {
   }
 }
 
+function isConfigured() {
+  return Boolean(state.config?.baseUrl?.trim() && state.config?.model?.trim());
+}
+
 function schedulePendingTranslations() {
+  if (!isConfigured()) return;
   if (state.translatingHashes.size >= 2) return;
   const pending = [...state.thoughts]
     .reverse()
@@ -321,6 +326,9 @@ function updateStatusBadge() {
   if (activeCount > 0) {
     el.textContent = `正在翻译 ${activeCount} 条…`;
     dot?.setAttribute('data-state', 'busy');
+  } else if (state.config && !isConfigured()) {
+    el.textContent = '待配置接口';
+    dot?.setAttribute('data-state', 'warn');
   } else {
     el.textContent = state.statusText;
     dot?.setAttribute('data-state', state.thoughts.length ? 'ready' : 'idle');
@@ -368,6 +376,11 @@ function renderHeaderControls() {
     drawer.hidden = !state.settingsOpen;
   }
 
+  const banner = document.getElementById('setup-banner');
+  if (banner) {
+    banner.hidden = !state.config || isConfigured() || state.settingsOpen;
+  }
+
   updateStatusBadge();
 }
 
@@ -377,7 +390,7 @@ function syncSettingsInputs() {
     const el = document.getElementById(id);
     if (el && document.activeElement !== el) el.value = val ?? '';
   };
-  setVal('cfg-protocol', state.config.protocol || 'responses');
+  setVal('cfg-protocol', state.config.protocol || 'openai');
   setVal('cfg-effort', state.config.reasoningEffort || 'low');
   setVal('cfg-base-url', state.config.baseUrl);
   setVal('cfg-api-key', state.config.apiKey);
@@ -452,6 +465,9 @@ function renderThoughts() {
       } else if (errMsg) {
         statusDot = `<span class="dot-pill dot-err">失败</span>`;
         bodyHtml = `<div class="thought-body err">${escapeHtml(errMsg)}</div>`;
+      } else if (!isConfigured()) {
+        statusDot = `<span class="dot-pill dot-pending">待配置</span>`;
+        bodyHtml = `<div class="thought-body muted">请先在「设置」中填写翻译 API 的 Base URL 与模型 ID</div>`;
       } else {
         statusDot = `<span class="dot-pill dot-pending">待译</span>`;
         bodyHtml = `<div class="thought-body muted">点击右上角重译图标，或开启「自动翻译」生成中文译文</div>`;
@@ -556,6 +572,13 @@ function bindEvents() {
     state.settingsOpen = !state.settingsOpen;
     syncSettingsInputs();
     renderHeaderControls();
+  });
+
+  document.getElementById('btn-open-setup')?.addEventListener('click', () => {
+    state.settingsOpen = true;
+    syncSettingsInputs();
+    renderHeaderControls();
+    document.getElementById('cfg-base-url')?.focus();
   });
 
   document.getElementById('btn-close-settings')?.addEventListener('click', () => {
