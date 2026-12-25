@@ -1,5 +1,17 @@
 {
   "thinking-translator-inline": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/hook-prewarm.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PostInvocation": [
       {
         "type": "command",

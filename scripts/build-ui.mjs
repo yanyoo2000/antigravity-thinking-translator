@@ -649,7 +649,33 @@ async function build() {
       color: var(--err);
     }
 
-    /* 加载骨架屏 */
+    /* 加载骨架屏与分段逐段渲染 */
+    .para-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .para-seg {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .para-seg + .para-seg {
+      padding-top: 8px;
+      border-top: 1px dashed var(--bd-2);
+    }
+    .para-status {
+      font-size: 11px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+    .para-dur {
+      align-self: flex-end;
+      font-size: 10.5px;
+      color: var(--fg-3);
+      font-variant-numeric: tabular-nums;
+    }
+
     .skeleton {
       display: flex;
       flex-direction: column;

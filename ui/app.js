@@ -4,7 +4,7 @@ import {
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
 
-const app = new App({ name: 'Thinking Translator', version: '0.2.0' }, {});
+const app = new App({ name: 'Thinking Translator', version: '0.3.0' }, {});
 
 const ICONS = {
   refresh: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.4-3.65"/><path d="M13.5 2.75v2.6h-2.6"/></svg>`,
@@ -140,7 +140,8 @@ function syncElapsedTimer() {
       for (const el of document.querySelectorAll('[data-elapsed-hash]')) {
         const started = state.translatingStartedAt.get(el.dataset.elapsedHash);
         if (typeof started === 'number') {
-          el.textContent = `翻译中 ${formatDuration(now - started)}`;
+          const prefix = el.dataset.elapsedPrefix || '翻译中';
+          el.textContent = `${prefix} ${formatDuration(now - started)}`;
         }
       }
     }, 100);
@@ -199,9 +200,12 @@ function applyServerState(data, { fromPoll = false } = {}) {
   const sig = JSON.stringify({
     cid: state.activeConversationId,
     convs: state.conversations.map((c) => `${c.id}:${c.thoughtCount ?? ''}`),
-    thoughts: state.thoughts.map(
-      (t) => `${t.stepIndex}:${t.hash}:${Boolean(t.translation)}:${t.durationMs ?? ''}`,
-    ),
+    thoughts: state.thoughts.map((t) => {
+      const pSig = Array.isArray(t.paragraphs)
+        ? t.paragraphs.map((p) => `${p.hash}:${Boolean(p.translation)}:${p.durationMs ?? ''}`).join(',')
+        : '';
+      return `${t.stepIndex}:${t.hash}:${Boolean(t.translation)}:${t.durationMs ?? ''}:${pSig}`;
+    }),
     inline: state.config?.inlineEnabled,
     auto: state.config?.autoTranslate,
     showOrig: state.config?.showOriginal,
@@ -243,8 +247,89 @@ async function refreshState({ fromPoll = false } = {}) {
   }
 }
 
+const MAX_CONCURRENCY = 4;
+
+function hasParagraphs(thought) {
+  return Array.isArray(thought?.paragraphs) && thought.paragraphs.length > 1;
+}
+
+function isThoughtTranslating(thought) {
+  if (state.translatingHashes.has(thought.hash)) return true;
+  if (hasParagraphs(thought)) {
+    return thought.paragraphs.some((p) => state.translatingHashes.has(p.hash));
+  }
+  return false;
+}
+
+function finalizeParagraphThought(thought) {
+  if (!hasParagraphs(thought)) return;
+  const allDone = thought.paragraphs.every((p) => !p.needsTranslation || p.translation);
+  if (!allDone) return;
+  thought.translation = thought.paragraphs.map((p) => p.translation || p.text).join('\n\n');
+  const durs = thought.paragraphs.map((p) => p.durationMs).filter((d) => typeof d === 'number');
+  if (durs.length) {
+    thought.durationMs = Math.max(...durs);
+  }
+}
+
+async function translateParagraph(thought, para, { force = false } = {}) {
+  if (!para?.text || state.translatingHashes.has(para.hash)) return;
+  const startedAt = Date.now();
+  state.translatingHashes.add(para.hash);
+  state.translatingStartedAt.set(para.hash, startedAt);
+  state.failedHashes.delete(para.hash);
+  syncElapsedTimer();
+  renderThoughts();
+
+  try {
+    const res = await callTool('translate', {
+      text: para.text,
+      force,
+      split: false,
+    });
+    if (res?.translation) {
+      para.translation = res.translation;
+      para.durationMs =
+        typeof res.durationMs === 'number' ? res.durationMs : Date.now() - startedAt;
+      finalizeParagraphThought(thought);
+      state.lastSignature = '';
+    }
+  } catch (err) {
+    state.failedHashes.set(para.hash, err.message || '翻译失败');
+  } finally {
+    state.translatingHashes.delete(para.hash);
+    state.translatingStartedAt.delete(para.hash);
+    syncElapsedTimer();
+    renderThoughts();
+    if (state.config?.autoTranslate) {
+      schedulePendingTranslations();
+    }
+  }
+}
+
 async function translateThought(thought, { force = false } = {}) {
-  if (!thought?.thinking || state.translatingHashes.has(thought.hash)) return;
+  if (!thought?.thinking) return;
+
+  // 多段思考：按段落并发翻译，哪段先完成先显示哪段
+  if (hasParagraphs(thought)) {
+    const targets = thought.paragraphs.filter(
+      (p) => p.needsTranslation && (force || !p.translation),
+    );
+    if (!targets.length) return;
+    if (force) {
+      thought.translation = null;
+      thought.durationMs = null;
+      for (const p of targets) {
+        p.translation = null;
+        p.durationMs = null;
+      }
+      renderThoughts();
+    }
+    await Promise.all(targets.map((p) => translateParagraph(thought, p, { force })));
+    return;
+  }
+
+  if (state.translatingHashes.has(thought.hash)) return;
   const startedAt = Date.now();
   state.translatingHashes.add(thought.hash);
   state.translatingStartedAt.set(thought.hash, startedAt);
@@ -256,6 +341,7 @@ async function translateThought(thought, { force = false } = {}) {
     const res = await callTool('translate', {
       text: thought.thinking,
       force,
+      split: false,
     });
     if (res?.translation) {
       thought.translation = res.translation;
@@ -282,20 +368,31 @@ function isConfigured() {
 
 function schedulePendingTranslations() {
   if (!isConfigured()) return;
-  if (state.translatingHashes.size >= 2) return;
-  const pending = [...state.thoughts]
-    .reverse()
-    .filter(
-      (t) =>
-        t.needsTranslation &&
-        !t.translation &&
-        !state.translatingHashes.has(t.hash) &&
-        !state.failedHashes.has(t.hash),
-    );
+  if (state.translatingHashes.size >= MAX_CONCURRENCY) return;
 
-  for (const item of pending) {
-    if (state.translatingHashes.size >= 2) break;
-    void translateThought(item);
+  const ordered = [...state.thoughts].reverse();
+  for (const item of ordered) {
+    if (state.translatingHashes.size >= MAX_CONCURRENCY) break;
+    if (!item.needsTranslation || item.translation) continue;
+
+    if (hasParagraphs(item)) {
+      for (const para of item.paragraphs) {
+        if (state.translatingHashes.size >= MAX_CONCURRENCY) break;
+        if (
+          para.needsTranslation &&
+          !para.translation &&
+          !state.translatingHashes.has(para.hash) &&
+          !state.failedHashes.has(para.hash)
+        ) {
+          void translateParagraph(item, para);
+        }
+      }
+    } else if (
+      !state.translatingHashes.has(item.hash) &&
+      !state.failedHashes.has(item.hash)
+    ) {
+      void translateThought(item);
+    }
   }
 }
 
@@ -438,7 +535,8 @@ function renderThoughts() {
 
   container.innerHTML = list
     .map((item) => {
-      const isTranslating = state.translatingHashes.has(item.hash);
+      const multiPara = hasParagraphs(item);
+      const isTranslating = isThoughtTranslating(item);
       const errMsg = state.failedHashes.get(item.hash);
       const showOrig = Boolean(state.config?.showOriginal) || state.expandedOriginals.has(item.hash);
 
@@ -448,9 +546,62 @@ function renderThoughts() {
       if (!item.needsTranslation) {
         statusDot = `<span class="dot-pill dot-zh">中文</span>`;
         bodyHtml = `<div class="thought-body md">${renderMarkdown(item.thinking)}</div>`;
-      } else if (item.translation) {
+      } else if (item.translation && !isTranslating) {
         statusDot = `<span class="dot-pill dot-done" title="已翻译"></span>`;
         bodyHtml = `<div class="thought-body md">${renderMarkdown(item.translation)}</div>`;
+      } else if (multiPara && (isTranslating || item.paragraphs.some((p) => p.needsTranslation && (p.translation || state.failedHashes.has(p.hash))))) {
+        const translatable = item.paragraphs.filter((p) => p.needsTranslation);
+        const doneCount = translatable.filter((p) => Boolean(p.translation)).length;
+        const anyErr = translatable.some((p) => state.failedHashes.has(p.hash));
+        const activePara = translatable.find((p) => state.translatingHashes.has(p.hash));
+
+        if (isTranslating && activePara) {
+          const startedAt = state.translatingStartedAt.get(activePara.hash);
+          const elapsedText =
+            typeof startedAt === 'number' ? ` ${formatDuration(Date.now() - startedAt)}` : '';
+          const prefix = `分段翻译 ${doneCount}/${translatable.length}`;
+          statusDot = `<span class="dot-pill dot-loading" data-elapsed-hash="${escapeHtml(activePara.hash)}" data-elapsed-prefix="${escapeHtml(prefix)}">${prefix}${elapsedText}</span>`;
+        } else if (anyErr) {
+          statusDot = `<span class="dot-pill dot-err">部分失败 ${doneCount}/${translatable.length}</span>`;
+        } else {
+          statusDot = `<span class="dot-pill dot-pending">已译 ${doneCount}/${translatable.length}</span>`;
+        }
+
+        const segHtml = item.paragraphs
+          .map((p, idx) => {
+            if (!p.needsTranslation) {
+              return `<div class="para-seg"><div class="thought-body md">${renderMarkdown(p.text)}</div></div>`;
+            }
+            if (p.translation) {
+              const dur =
+                typeof p.durationMs === 'number'
+                  ? `<span class="para-dur" title="第 ${idx + 1} 段耗时 ${Math.round(p.durationMs)}ms">${escapeHtml(formatDuration(p.durationMs))}</span>`
+                  : '';
+              return `<div class="para-seg"><div class="thought-body md">${renderMarkdown(p.translation)}</div>${dur}</div>`;
+            }
+            if (state.translatingHashes.has(p.hash)) {
+              const startedAt = state.translatingStartedAt.get(p.hash);
+              const elapsedText =
+                typeof startedAt === 'number' ? ` ${formatDuration(Date.now() - startedAt)}` : '';
+              const prefix = `第 ${idx + 1} 段翻译中`;
+              return `
+                <div class="para-seg is-loading">
+                  <div class="para-status" data-elapsed-hash="${escapeHtml(p.hash)}" data-elapsed-prefix="${escapeHtml(prefix)}">${prefix}${elapsedText}</div>
+                  <div class="skeleton">
+                    <div class="sk-line w90"></div>
+                    <div class="sk-line w72"></div>
+                  </div>
+                </div>
+              `;
+            }
+            const pErr = state.failedHashes.get(p.hash);
+            if (pErr) {
+              return `<div class="para-seg"><div class="thought-body err">第 ${idx + 1} 段失败：${escapeHtml(pErr)}</div></div>`;
+            }
+            return `<div class="para-seg"><div class="thought-body muted">第 ${idx + 1} 段等待翻译…</div></div>`;
+          })
+          .join('');
+        bodyHtml = `<div class="para-list">${segHtml}</div>`;
       } else if (isTranslating) {
         const startedAt = state.translatingStartedAt.get(item.hash);
         const elapsedText =
@@ -698,7 +849,7 @@ async function boot() {
   }, 120);
   state.pollTimer = setInterval(() => {
     void refreshState({ fromPoll: true });
-  }, 2500);
+  }, 1500);
 }
 
 boot().catch((err) => {

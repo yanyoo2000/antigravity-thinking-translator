@@ -31,7 +31,7 @@ const PANEL_HTML_PATH =
 
 const server = new McpServer({
   name: 'thinking-translator',
-  version: '0.2.0',
+  version: '0.3.0',
 });
 
 let cachedHtml = null;
@@ -174,10 +174,11 @@ registerAppTool(
   'translate',
   {
     title: '翻译单条思考',
-    description: '调用已配置的 OpenAI 兼容模型翻译单条思考原文并写入共享缓存。',
+    description: '调用已配置的 OpenAI 兼容模型翻译单条思考或单段原文并写入共享缓存。',
     inputSchema: z.object({
       text: z.string(),
       force: z.boolean().optional(),
+      split: z.boolean().optional(),
     }),
     _meta: {
       ui: {
@@ -185,8 +186,8 @@ registerAppTool(
       },
     },
   },
-  async ({ text, force = false }) => {
-    const res = await translateText(text, { force });
+  async ({ text, force = false, split = true }) => {
+    const res = await translateText(text, { force, split });
     return {
       content: [{ type: 'text', text: res.translation }],
       structuredContent: res,

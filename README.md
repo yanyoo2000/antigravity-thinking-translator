@@ -87,14 +87,17 @@ git clone https://github.com/yanyoo2000/antigravity-thinking-translator.git \
 ```text
 Antigravity 会话日志 (transcript.jsonl)
    │
+   ├──▶ [预热] PreToolUse Hook (scripts/hook-prewarm.mjs)
+   │       └─ 思考刚结束立即零阻塞返回，并在后台按段落并发预翻译写入缓存
+   │
    ├──▶ [方案 A] PostInvocation Hook (scripts/hook-post-invocation.mjs)
-   │       └─ 读取本步新增英文 thinking → 调用翻译 API → 注入 metadata.user_markdown（仅用户可见）
+   │       └─ 优先秒命中预热缓存（或按段并发补翻）→ 注入 metadata.user_markdown（仅用户可见）
    │
    └──▶ [方案 B] MCP App Server (dist/mcp-server.mjs) + 单文件前端 (dist/panel.html)
-           └─ 轮询最新活跃会话 → 异步翻译 → 在右侧辅助面板 / 侧栏实时展示中英对照
+           └─ 每 1.5s 增量轮询 → 按段落并发翻译，哪段先翻完先显示哪段
                  │
                  ▼
-       共享持久化目录 ($PLUGIN_DATA)：config.json + cache.json
+       共享持久化目录 ($PLUGIN_DATA)：config.json + cache.json（整段 + 段落级缓存）
 ```
 
 ---
@@ -130,6 +133,7 @@ antigravity-thinking-translator/
 ├── assets/logo.svg                  # 插件图标
 ├── lib/core.mjs                     # 公共核心：多协议请求、缓存、日志解析
 ├── scripts/
+│   ├── hook-prewarm.mjs             # PreToolUse 零阻塞后台预热脚本（零外部依赖）
 │   ├── hook-post-invocation.mjs     # 方案 A 钩子脚本（零外部依赖）
 │   ├── build-ui.mjs                 # 前端单文件构建脚本
 │   └── build-server.mjs             # 服务端单文件构建脚本
