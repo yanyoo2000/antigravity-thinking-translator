@@ -488,7 +488,7 @@ function syncSettingsInputs() {
     if (el && document.activeElement !== el) el.value = val ?? '';
   };
   setVal('cfg-protocol', state.config.protocol || 'openai');
-  setVal('cfg-effort', state.config.reasoningEffort || 'low');
+  setVal('cfg-effort', state.config.reasoningEffort || 'none');
   setVal('cfg-base-url', state.config.baseUrl);
   setVal('cfg-api-key', state.config.apiKey);
   setVal('cfg-model', state.config.model);
@@ -739,7 +739,7 @@ function bindEvents() {
 
   document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
     const protocol = document.getElementById('cfg-protocol')?.value || 'responses';
-    const reasoningEffort = document.getElementById('cfg-effort')?.value || 'low';
+    const reasoningEffort = document.getElementById('cfg-effort')?.value || 'none';
     const baseUrl = document.getElementById('cfg-base-url')?.value || '';
     const apiKey = document.getElementById('cfg-api-key')?.value || '';
     const model = document.getElementById('cfg-model')?.value || '';
@@ -755,7 +755,7 @@ function bindEvents() {
 
   document.getElementById('btn-test-conn')?.addEventListener('click', async () => {
     const protocol = document.getElementById('cfg-protocol')?.value || 'responses';
-    const reasoningEffort = document.getElementById('cfg-effort')?.value || 'low';
+    const reasoningEffort = document.getElementById('cfg-effort')?.value || 'none';
     const baseUrl = document.getElementById('cfg-base-url')?.value || '';
     const apiKey = document.getElementById('cfg-api-key')?.value || '';
     const model = document.getElementById('cfg-model')?.value || '';

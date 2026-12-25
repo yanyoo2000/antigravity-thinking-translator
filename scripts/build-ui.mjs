@@ -844,10 +844,10 @@ async function build() {
             <div class="field">
               <label for="cfg-effort">思考强度</label>
               <select id="cfg-effort">
-                <option value="low">low（推荐）</option>
+                <option value="none">none（关闭，推荐）</option>
+                <option value="low">low</option>
                 <option value="medium">medium</option>
                 <option value="high">high</option>
-                <option value="none">none（关闭）</option>
               </select>
             </div>
           </div>
