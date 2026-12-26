@@ -363,7 +363,17 @@ async function translateThought(thought, { force = false } = {}) {
 }
 
 function isConfigured() {
-  return Boolean(state.config?.baseUrl?.trim() && state.config?.model?.trim());
+  const baseUrl = state.config?.baseUrl?.trim() || '';
+  const model = state.config?.model?.trim() || '';
+  const apiKey = state.config?.apiKey?.trim() || '';
+  if (!baseUrl || !model) return false;
+  if (apiKey) return true;
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  } catch {
+    return false;
+  }
 }
 
 function schedulePendingTranslations() {
@@ -487,7 +497,7 @@ function syncSettingsInputs() {
     const el = document.getElementById(id);
     if (el && document.activeElement !== el) el.value = val ?? '';
   };
-  setVal('cfg-protocol', state.config.protocol || 'openai');
+  setVal('cfg-protocol', state.config.protocol || 'responses');
   setVal('cfg-effort', state.config.reasoningEffort || 'none');
   setVal('cfg-base-url', state.config.baseUrl);
   setVal('cfg-api-key', state.config.apiKey);
@@ -618,7 +628,7 @@ function renderThoughts() {
         bodyHtml = `<div class="thought-body err">${escapeHtml(errMsg)}</div>`;
       } else if (!isConfigured()) {
         statusDot = `<span class="dot-pill dot-pending">待配置</span>`;
-        bodyHtml = `<div class="thought-body muted">请先在「设置」中填写翻译 API 的 Base URL 与模型 ID</div>`;
+        bodyHtml = `<div class="thought-body muted">已默认配置 DeepSeek 官网，请先在「设置」中填写 API Key</div>`;
       } else {
         statusDot = `<span class="dot-pill dot-pending">待译</span>`;
         bodyHtml = `<div class="thought-body muted">点击右上角重译图标，或开启「自动翻译」生成中文译文</div>`;
@@ -729,7 +739,7 @@ function bindEvents() {
     state.settingsOpen = true;
     syncSettingsInputs();
     renderHeaderControls();
-    document.getElementById('cfg-base-url')?.focus();
+    document.getElementById('cfg-api-key')?.focus();
   });
 
   document.getElementById('btn-close-settings')?.addEventListener('click', () => {

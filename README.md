@@ -67,11 +67,11 @@ git clone https://github.com/yanyoo2000/antigravity-thinking-translator.git \
 
 ### 配置翻译模型（点击面板「设置」）
 
-首次安装时**不预设任何私有地址或密钥**，未配置前插件保持静默、不会发起任何外部网络请求。打开 **思考译文** 面板后点击顶部提示的 **去配置**（或右上角 **设置**），填入你自己的模型接口后点 **测试连接** → **保存配置** 即可（AB 两套方案即时生效）：
+首次安装已默认预设 **DeepSeek 官方接口**（`responses` · `https://api.deepseek.com` · `deepseek-flash`，**不预设任何密钥**），未填写 API Key 前保持静默、不会发起任何外部网络请求。打开 **思考译文** 面板后点击顶部提示的 **填写 API Key**（或右上角 **设置**），只需填入你自己的 DeepSeek API Key，点 **测试连接** → **保存配置** 即可（也可按需切换为其他兼容服务或本地模型，AB 两套方案即时生效）：
 
 | 服务示例 | API 协议 | Base URL | 模型示例 |
 | :--- | :--- | :--- | :--- |
-| **DeepSeek 官方** | `openai` | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| **DeepSeek 官方（默认）** | `responses` | `https://api.deepseek.com` | `deepseek-flash` |
 | **OpenAI** | `responses` / `openai` | `https://api.openai.com/v1` | `gpt-4.1-mini` |
 | **硅基流动 / 兼容中转** | `openai` | `https://api.siliconflow.cn/v1` | `Qwen/Qwen2.5-7B-Instruct` |
 | **本地 Ollama** | `openai` | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` |

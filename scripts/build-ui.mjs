@@ -814,10 +814,10 @@ async function build() {
       <div class="container">
         <section id="setup-banner" class="setup-banner" hidden>
           <div class="setup-text">
-            <div class="setup-title">首次使用：请配置翻译接口</div>
-            <div class="setup-desc">支持 OpenAI、DeepSeek、Responses、Anthropic、Gemini 或本地 Ollama / Magpie，未配置前不会发送任何请求。</div>
+            <div class="setup-title">首次使用：填写 DeepSeek API Key 即可开始</div>
+            <div class="setup-desc">已默认连接 DeepSeek 官网（Responses · deepseek-flash），仅需填写 API Key；也可在设置中切换其他服务或本地模型。</div>
           </div>
-          <button id="btn-open-setup" class="btn btn-primary">去配置</button>
+          <button id="btn-open-setup" class="btn btn-primary">填写 API Key</button>
         </section>
 
         <section id="settings-drawer" class="settings-card" hidden>
@@ -854,13 +854,13 @@ async function build() {
 
           <div class="field">
             <label for="cfg-base-url">Base URL</label>
-            <input id="cfg-base-url" type="text" placeholder="例如 https://api.openai.com/v1 或 http://127.0.0.1:11434/v1" />
+            <input id="cfg-base-url" type="text" placeholder="例如 https://api.deepseek.com 或 http://127.0.0.1:11434/v1" />
           </div>
 
           <div class="settings-grid">
             <div class="field">
               <label for="cfg-model">模型 ID</label>
-              <input id="cfg-model" type="text" placeholder="例如 gpt-4.1-mini / deepseek-chat" />
+              <input id="cfg-model" type="text" placeholder="例如 deepseek-flash / deepseek-chat / gpt-4.1-mini" />
             </div>
             <div class="field">
               <label for="cfg-api-key">API Key</label>
